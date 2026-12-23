@@ -1,7 +1,7 @@
 {
   "name": "gunners-gambit",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "UNLICENSED",
   "scripts": {
@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/cinzel": "^5.3.1",
+    "@supabase/realtime-js": "^2.121.0",
     "chess.js": "^1.4.0",
     "three": "^0.187.0"
   },

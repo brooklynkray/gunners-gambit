@@ -1,5 +1,15 @@
 # Changes
 
+## 0.2.0 (23 December 2026)
+
+Play a friend online.
+
+- Make a match, send the link, and play from anywhere. No account needed
+- Dropped connections, closed pages and refreshes all pick up where you left off
+- Draws and take-backs are asked for, and the other player decides
+- Quick chat, rematches with sides swapped, and a seat for anyone who wants to watch
+- A new brass cap badge for our invented battery: field gun, castle crown, and the motto "Hold the Board"
+
 ## 0.1.0 (23 December 2026)
 
 The first playable version.

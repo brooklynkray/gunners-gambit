@@ -1,14 +1,19 @@
-// The badge of our invented regiment: a flaming grenade on a chequered shield, crossed rammers and laurel. Drawn for this game.
-const leaf = (x: number, y: number, r: number, s: number) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 0C5-5 6-14 0-22C-6-14-5-5 0 0Z"/>`;
-function laurel(): string { let o = ''; for (let i = 0; i < 9; i++) { const a = (18 + i * 15.5) * (Math.PI / 180), R = 87, x = 100 - Math.sin(a) * R, y = 110 + Math.cos(a) * R, t = -90 - (18 + i * 15.5) + 90; o += leaf(x, y, t - 118, 0.86) + leaf(x, y, t - 52, 0.86); } return o; }
+// Our invented battery's cap badge: a field gun under a castle crown, on a strip of chessboard, with the motto on a scroll.
+// Drawn for this game. It is not, and must not become, any real regiment's badge.
 let made = 0;
-/** Each copy gets its own ids, or a hidden copy would take the colours away from a visible one. */
 export const crest = (): string => {
-  const id = `c${++made}`;
-  let sq = ''; for (let r = 0; r < 6; r++) for (let f = 0; f < 4; f++) if ((r + f) % 2) sq += `<rect x="${60 + f * 20}" y="${56 + r * 20}" width="20" height="20"/>`;
-  const l = laurel(), rod = '<g><rect x="96.5" y="8" width="7" height="190" rx="3"/><rect x="91" y="4" width="18" height="24" rx="5"/><circle cx="100" cy="199" r="5.5"/></g>';
-  return `<svg viewBox="0 0 200 214" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="${id}g" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fbe9b4"/><stop offset=".42" stop-color="#d3a04a"/><stop offset=".6" stop-color="#8d5f20"/><stop offset="1" stop-color="#ecc877"/></linearGradient><clipPath id="${id}s"><path d="M60 56H140V112C140 146 118 162 100 172C82 162 60 146 60 112Z"/></clipPath></defs>
-  <g fill="url(#${id}g)"><g transform="rotate(38 100 108)">${rod}</g><g transform="rotate(-38 100 108)">${rod}</g>${l}<g transform="translate(200 0) scale(-1 1)">${l}</g><path d="M54 50H146V113C146 150 121 168 100 179C79 168 54 150 54 113Z"/></g>
-  <g clip-path="url(#${id}s)"><rect x="54" y="50" width="92" height="130" fill="#7d0f1a"/><g fill="#101a2e">${sq}</g></g>
-  <g fill="url(#${id}g)" stroke="#1a0d06" stroke-width="2"><path d="M100 104C84 96 80 82 89 68C89 76 93 79 95 76C92 66 97 57 105 50C103 60 109 63 111 71C113 69 113 66 112 63C122 76 119 96 100 104Z"/><rect x="92" y="101" width="16" height="8" rx="2"/><circle cx="100" cy="128" r="21"/></g><path d="M88 120a15 15 0 0 1 12-7" fill="none" stroke="#fff3cf" stroke-width="3" stroke-linecap="round" opacity=".8"/></svg>`;
+  const id = `c${++made}`, spokes = Array.from({ length: 12 }, (_, i) => `<path d="M104 121V88" transform="rotate(${i * 30} 104 121)"/>`).join('');
+  let sq = ''; for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) if ((r + i) % 2) sq += `<rect x="${40 + i * 10}" y="${160 + r * 8}" width="10" height="8"/>`;
+  const sprig = Array.from({ length: 8 }, (_, i) => { const a = (12 + i * 12.5) * (Math.PI / 180), x = 120 - Math.sin(a) * 107, y = 106 + Math.cos(a) * 92; return `<path transform="translate(${x} ${y}) rotate(${-(12 + i * 12.5) - 62})" d="M0 0C7-5 9-15 2-25C-6-16-6-6 0 0Z"/><path transform="translate(${x} ${y}) rotate(${-(12 + i * 12.5) + 28})" d="M0 0C6-5 8-13 2-21C-5-13-5-5 0 0Z"/>`; }).slice(1).join('');
+  return `<svg class="crest" viewBox="0 0 240 232" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battery badge: a field gun under a castle crown"><defs>
+    <linearGradient id="${id}g" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#ffeebb"/><stop offset=".38" stop-color="#dba94f"/><stop offset=".66" stop-color="#a06f29"/><stop offset="1" stop-color="#e9c372"/></linearGradient>
+    <filter id="${id}f" x="-5%" y="-5%" width="110%" height="112%"><feGaussianBlur in="SourceAlpha" stdDeviation="1" result="b"/><feSpecularLighting in="b" surfaceScale="4.5" specularConstant=".6" specularExponent="22" lighting-color="#fff3cf" result="s"><feDistantLight azimuth="232" elevation="42"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s"/><feDiffuseLighting in="b" surfaceScale="4" diffuseConstant="1.22" lighting-color="#fff" result="d"><feDistantLight azimuth="232" elevation="52"/></feDiffuseLighting><feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1="1" result="m"/><feComposite in="m" in2="SourceAlpha" operator="in" result="m"/><feMerge><feMergeNode in="m"/><feMergeNode in="s"/></feMerge></filter>
+    <path id="${id}t" d="M44 206Q120 226 196 206"/></defs>
+  <g fill="url(#${id}g)" filter="url(#${id}f)"><g>${sprig}</g><g transform="translate(240 0) scale(-1 1)">${sprig}</g></g>
+  <g transform="translate(0 3)"><g fill="url(#${id}g)" filter="url(#${id}f)"><path d="M88 48V20h11v9h11v-13h20v13h11v-9h11v28Z"/><path d="M83 47h74v9H83Z"/></g><path d="M115 47V38a5 5 0 0 1 10 0v9ZM97 41v-7h4v7ZM139 41v-7h4v7Z" fill="#2a180b"/></g>
+  <g filter="url(#${id}f)" transform="translate(-22 -21) scale(1.13)"><g fill="url(#${id}g)"><path d="M108 112L30 147v11h14L118 128Z"/><path d="M24 141l9-3 7 20H26Z"/><g transform="rotate(-9 104 104)"><circle cx="50" cy="99" r="6"/><path d="M54 95h4V88h9v2l62 1 68 3V91h11v16h-11v-3l-68 4-62 1v2h-9v-8h-4Z"/><path d="M96 86h6v28h-6ZM134 88h5v22h-5Z"/></g><path d="M119 70c9 1 13 5 14 12l3 46h-9l-4-42c0-5-3-7-8-8Z"/></g>
+    <g fill="none" stroke="url(#${id}g)"><circle cx="104" cy="121" r="35.500" stroke-width="8"/><g stroke="#e0b35c" stroke-width="4.200">${spokes}</g></g><circle cx="104" cy="121" r="9" fill="url(#${id}g)"/></g>
+  <rect x="38" y="158" width="164" height="20" rx="1.500" fill="url(#${id}g)" filter="url(#${id}f)"/><rect x="40" y="160" width="160" height="16" fill="#7d0f1a"/><g fill="#0f1a30">${sq}</g>
+  <g fill="url(#${id}g)" filter="url(#${id}f)"><path d="M42 200L14 190l9 14-11 13 34 5Z"/><path d="M198 200l28-10-9 14 11 13-34 5Z"/><path d="M34 187Q120 210 206 187V212Q120 236 34 212Z"/></g>
+  <text font-family="Cinzel, serif" font-weight="700" font-size="15.500" letter-spacing=".6" fill="#2a180b" text-anchor="middle"><textPath href="#${id}t" startOffset="50%">HOLD THE BOARD</textPath></text></svg>`;
 };

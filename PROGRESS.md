@@ -9,6 +9,11 @@ British English, no em dashes. Quality of the look comes first: nothing blocky.
 - `stage.pace` lowers sharpness on slow computers. It must run before `render`, or the screen flashes black.
 - a1 is a dark square.
 
-Checks, with `npm run dev` running: `npm test`, `node tools/play.mjs mouse` (also `flat`, `keys`, `touch`, `speed`, `speed-nvidia`), `node tools/shot.mjs <name> "<js>"`. In 3D tests, click a piece by its head: its foot can be hidden behind the piece in front.
+- Online: `src/net/room.ts` holds the rules for whose version of a match to believe (all tested), `link.ts` the connection, `online.ts` ties them to the table. Every change sends the whole room with a higher `rev`, so lost messages mend themselves on the next heartbeat.
+- It uses the live channels of the owner's Supabase project that also runs the Big Buddha leaderboard. No tables, no stored data. If that project is paused, online play stops: wake it in the Supabase dashboard.
+- Players check each other's moves, but there is no referee on a server, so a determined cheat with the link could still cause trouble. Fine for friends, not for strangers or rankings.
+- Pushing to `main` tests and publishes to GitHub Pages.
 
-Not real regiments: no Royal Artillery name, badge or motto. Get the owner's OK before publishing, or touching their Supabase account.
+Checks, with `npm run dev` running: `npm test`, `node tools/play.mjs mouse` (also `flat`, `keys`, `touch`, `speed`, `speed-nvidia`), `node tools/online.mjs match` (also `trouble`; `BASE=<url>` for the published game), `node tools/shot.mjs <name> "<js>"`. In 3D tests, click a piece by its head: its foot can be hidden behind the piece in front.
+
+Not real regiments: no Royal Artillery name, badge or motto. The badge is our own; the real one belongs to the MOD. Get the owner's OK before changing anything in their Supabase account.

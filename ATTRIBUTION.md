@@ -6,6 +6,6 @@ All from [Poly Haven](https://polyhaven.com), licence [CC0 1.0](https://polyhave
 - Surfaces: white_maple_veneer, black_walnut_veneer_02, rosewood_veneer1, wood_table_001, velour_velvet
 - Room light: lythwood_lounge
 
-Software: three.js (MIT), chess.js (BSD 2-Clause). Fonts: Cinzel and Barlow Condensed (SIL Open Font Licence 1.1).
+Software: three.js (MIT), chess.js (BSD 2-Clause), Supabase Realtime client (MIT). Fonts: Cinzel and Barlow Condensed (SIL Open Font Licence 1.1).
 
 Everything else, including the other pieces, the badge and all sound, is made in code for this game.
