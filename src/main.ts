@@ -9,6 +9,8 @@ import { Flat } from './ui/flat';
 import { crest } from './ui/crest';
 import { LINES, Online, type Desk } from './net/online';
 import type { Room } from './net/room';
+import { whyNot, type Refusal } from './chess/why';
+import { rulesCard, wireRules, type Chapter } from './ui/rules';
 import { Brain } from './engine/brain';
 import { BOTS, botOf, choose, type BotId, type Moment } from './engine/bots';
 import { chance, grade, mateIn, NAME, spoken, trouble, why, type View } from './engine/coach';
@@ -40,12 +42,12 @@ let match = new Match(), playing = false, busy = 0, side: Color = 'w', selected:
 interface Solo { bot: BotId; seat: Color; coach: boolean }
 interface Drill { n: number; step: number; slips: number; done: boolean }
 interface Review { whole: Match; seat: Color | null; ply: number; report: Report | null; at: number }
-let solo: Solo | null = null, drill: Drill | null = null, review: Review | null = null, hint: Square[] = [], thinking = false;
+let solo: Solo | null = null, drill: Drill | null = null, review: Review | null = null, hint: Square[] = [], blame: Square[] = [], thinking = false;
 const uci = (m: { from: string; to: string; promotion?: string }) => m.from + m.to + (m.promotion ?? '');
 
 const icon = (d: string) => `<svg viewBox="0 0 24 24">${d}</svg>`;
 const hud = html(`<div id="hud" hidden><div class="plate" data-top></div><div id="coach" role="status" hidden></div><div id="log"></div><div id="acts">
-  ${[['undo', 'Undo', '<path d="M9 7H15a5 5 0 0 1 0 10H8M9 7l3-3M9 7l3 3"/>'], ['flip', 'Turn', '<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>'], ['view', '2D', '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.500"/>'], ['sound', 'Sound', '<path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>'], ['draw', 'Draw', '<path d="M4 9h16M4 15h16"/>'], ['resign', 'Resign', '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>'], ['menu', 'Menu', '<path d="M4 7h16M4 12h16M4 17h16"/>'], ['new', 'New', '<path d="M12 5v14M5 12h14"/>'], ['hint', 'Hint', '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3z"/>'], ['say', 'Say', '<path d="M4 5h16v11H10l-5 4v-4H4z"/>']].map(([k, t, d]) => `<button class="btn" data-act="${k}" aria-label="${t}">${icon(d)}<span>${t}</span></button>`).join('')}
+  ${[['undo', 'Undo', '<path d="M9 7H15a5 5 0 0 1 0 10H8M9 7l3-3M9 7l3 3"/>'], ['flip', 'Turn', '<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>'], ['view', '2D', '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.500"/>'], ['rules', 'Rules', '<path d="M12 6.500C10 5 7 4.500 4 5v13c3-.500 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.500-6 0-8 1.500zM12 6.500V19.500"/>'], ['draw', 'Draw', '<path d="M4 9h16M4 15h16"/>'], ['resign', 'Resign', '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>'], ['menu', 'Menu', '<path d="M4 7h16M4 12h16M4 17h16"/>'], ['new', 'New', '<path d="M12 5v14M5 12h14"/>'], ['hint', 'Hint', '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3z"/>'], ['say', 'Say', '<path d="M4 5h16v11H10l-5 4v-4H4z"/>']].map(([k, t, d]) => `<button class="btn" data-act="${k}" aria-label="${t}">${icon(d)}<span>${t}</span></button>`).join('')}
   </div><div class="plate" data-bottom></div></div>`);
 const call = html('<div id="call" class="serif" role="status"></div>');
 ui.append(flat.el, hud, call);
@@ -69,13 +71,13 @@ function log(): void {
   for (let i = -odd; i < h.length; i += 2) o += `<li><i>${(i + odd) / 2 + 1}</i>${cell(i)}${cell(i + 1)}</li>`;
   box.innerHTML = o ? `<ol>${o}</ol>` : `<p>${esc(match.names[match.turn])} ${match.from ? 'to move' : 'moves first'}. ${touch ? 'Tap' : 'Click'} a piece, or drag it.</p>`; if (review) box.querySelector('.now')?.scrollIntoView({ block: 'nearest' }); else box.scrollTop = box.scrollHeight;
 }
-const marks = (): Marks => ({ selected, legal: selected ? match.legal(selected) : [], last: match.last, check: match.chess.inCheck() ? match.kingSquare(match.turn) : null, cursor, hover: selected && hover && match.legal(selected).some((m) => m.to === hover) ? hover : null, hint });
+const marks = (): Marks => ({ selected, legal: selected ? match.legal(selected) : [], last: match.last, check: match.chess.inCheck() ? match.kingSquare(match.turn) : null, cursor, hover: selected && hover && match.legal(selected).some((m) => m.to === hover) ? hover : null, hint, blame });
 function show(all = true): void {
   const m = marks(); table.mark(m); if (settings.flat) flat.draw(match, m, side);
   if (!all) return; plates(); log();
   const b = (k: string) => hud.querySelector<HTMLButtonElement>(`[data-act=${k}]`)!; b('undo').disabled = !match.moves.length || (!!match.result && (!!net || ['resign', 'time', 'agreed', 'bare'].includes(match.result.reason))) || (!!net && (!net.side || !!net.pending || !match.moves.some((m) => m.color === net!.side))); b('draw').disabled = b('resign').disabled = !!match.result || (!!net && (!net.side || !!net.pending)); b('new').hidden = !!net; b('say').hidden = !net; if (solo) { b('new').hidden = true; b('undo').disabled = busy > 0 || !match.moves.some((m) => m.color === solo!.seat) || (!!match.result && ['resign', 'time', 'agreed', 'bare'].includes(match.result.reason)); b('draw').disabled = !!match.result || match.turn !== solo.seat; }
   b('hint').hidden = !(solo || drill); b('hint').disabled = !!match.result || !mine(); const alone = !!(drill || review); for (const k of ['undo', 'draw', 'resign']) b(k).hidden = alone; if (alone) b('new').hidden = true; hud.querySelector('#acts')!.classList.toggle('five', !!drill); b('say').disabled = !net?.side;
-  b('view').querySelector('span')!.textContent = settings.flat ? '3D' : '2D'; b('sound').style.opacity = sound.muted ? '.45' : '1'; b('sound').setAttribute('aria-pressed', String(!sound.muted));
+  b('view').querySelector('span')!.textContent = settings.flat ? '3D' : '2D';
 }
 function layout(): void {
   const narrow = matchMedia('(max-width: 820px), (max-aspect-ratio: 1/1)').matches; stage.pad = !playing ? { l: 0, r: 0, t: 0, b: 0 } : narrow ? { l: 0, r: 0, t: 84, b: 150 + (coachEl.hidden ? 0 : coachEl.offsetHeight + 10) } : { l: 0, r: 322, t: 0, b: 0 };
@@ -95,7 +97,7 @@ const promote = (c: Color) => card<PieceSymbol | null>(`<h2>Promotion</h2><p>You
 // ---- playing
 const mine = () => (net ? net.myTurn : review ? false : solo ? match.turn === solo.seat : drill ? !drill.done && match.turn === side : true);
 const myPiece = (sq: Square | null) => !!sq && !match.result && mine() && match.chess.get(sq)?.color === match.turn;
-function select(sq: Square | null): void { selected = sq; table.raise(sq); show(false); }
+function select(sq: Square | null): void { selected = sq; quiet(); table.raise(sq); show(false); }
 
 /** Show a move that has just been made, by either side, and what follows from it. */
 async function moved(m: Move, quick: boolean): Promise<void> {
@@ -111,7 +113,7 @@ async function tryMove(from: Square, to: Square, dragged = false): Promise<boole
   if (match.needsPromotion(from, to)) { const c = match, p = await promote(match.turn); if (!p || c !== match) { select(null); return false; } promo = p; }
   if (drill && !fits(from + to + (promo ?? ''))) { select(null); return false; }
   const m = match.play(from, to, promo); if (!m) return false;
-  selected = hover = null; hint = []; if (net) net.publish(); else save(); await moved(m, dragged);
+  selected = hover = null; hint = []; quiet(); if (net) net.publish(); else save(); await moved(m, dragged);
   return true;
 }
 const WHY = { checkmate: 'by checkmate', resign: 'by resignation', time: 'on time', stalemate: 'Stalemate. No legal move left.', repetition: 'The same position came up three times.', fifty: 'Fifty moves without a capture or a pawn move.', material: 'Neither side has enough left to win.', agreed: 'Agreed between the players.', bare: 'Time ran out, but the other side had only a king left and could not win.' };
@@ -128,7 +130,7 @@ async function finish(): Promise<void> {
   if (a === 'again' && net) net.request('rematch'); else if (a === 'again' && solo) start(new Match(match.time, { w: match.names.b, b: match.names.w }), other(solo.seat), { ...solo, seat: other(solo.seat) }); else if (a === 'again') start(new Match(match.time, { w: match.names.b, b: match.names.w })); else if (a === 'menu') title();
 }
 function start(m: Match, seat?: Color, s: Solo | null = null): void {
-  closeCard?.(); rest(); solo = s; match = m; ending = m.result ? m : null; playing = true; busy = 0; selected = cursor = hover = null; side = seat ?? (settings.turn ? match.turn : 'w'); titleEl.hidden = true; hud.hidden = false; flat.el.hidden = !settings.flat; table.sync(match); stage.sit(side); layout(); show(); sound.muster(); save();
+  closeCard?.(); rest(); quiet(); easing = 0; solo = s; match = m; ending = m.result ? m : null; playing = true; busy = 0; selected = cursor = hover = null; side = seat ?? (settings.turn ? match.turn : 'w'); titleEl.hidden = true; hud.hidden = false; flat.el.hidden = !settings.flat; table.sync(match); stage.sit(side); layout(); show(); sound.muster(); save();
   if (solo) { if (!m.moves.length) say1('hello'); void next(); }
 }
 function undo(): void { if (net) { net.request('undo'); return; } if (solo) { takeBack(); return; } if (busy || !match.undo()) return; ending = null; selected = null; table.sync(match); if (settings.turn) { side = match.turn; stage.sit(side); } save(); show(); sound.place(0.6); }
@@ -137,7 +139,7 @@ async function act(k: string): Promise<void> {
   if (k === 'undo') undo();
   else if (k === 'flip') { side = other(side); stage.recentre(side); show(); }
   else if (k === 'view') { settings.flat = !settings.flat; store.set('settings', settings); flat.el.hidden = !settings.flat; show(); }
-  else if (k === 'sound') { sound.toggle(); show(); }
+  else if (k === 'rules') void rules();
   else if (k === 'say') void say();
   else if (k === 'hint') void giveHint();
   else if (k === 'draw' && solo) void offerDraw();
@@ -148,24 +150,61 @@ async function act(k: string): Promise<void> {
   else if (k === 'menu') void menu();
 }
 async function menu(): Promise<void> {
-  const label = () => ({ turn: settings.turn ? 'On' : 'Off', quality: settings.quality === 'high' ? 'High' : 'Light', full: document.fullscreenElement ? 'On' : 'Off' });
-  const a = await card<string>(`<h2>${playing ? 'At ease' : 'Settings'}</h2><div class="set"><span>Turn the table after each move</span><button class="btn" data-s="turn"></button></div><div class="set"><span>Graphics</span><button class="btn" data-s="quality"></button></div><div class="set"><span>Full screen</span><button class="btn" data-s="full"></button></div>
-    <p class="keys">${touch ? 'Drag an empty spot to look round the table. Pinch to zoom.' : 'Arrow keys and Enter move pieces. Drag an empty spot to look round, scroll to zoom. U undo, H hint, F turn, V flat board, M sound.'}</p><button class="btn main" data-a="back" style="width:100%">${playing ? 'Back to the game' : 'Done'}</button>${playing ? '<div class="row"><button class="btn" data-a="menu">Leave to main menu</button></div>' : ''}`, (el, close) => {
+  const label = () => ({ sound: sound.muted ? 'Off' : 'On', turn: settings.turn ? 'On' : 'Off', quality: settings.quality === 'high' ? 'High' : 'Light', full: document.fullscreenElement ? 'On' : 'Off' });
+  const clock = playing && match.running && (!net || !!net.side); if (!net) easing++;
+  const a = await card<string>(`<h2>${playing ? 'At ease' : 'Settings'}</h2>${clock ? '<button class="btn wide" data-a="pause" style="margin:4px 0 10px">Pause the match</button>' : playing ? '' : '<button class="btn wide" data-a="book" style="margin:4px 0 10px">Rule book</button>'}<div class="set"><span>Sound</span><button class="btn" data-s="sound"></button></div><div class="set"><span>Turn the table after each move</span><button class="btn" data-s="turn"></button></div><div class="set"><span>Graphics</span><button class="btn" data-s="quality"></button></div><div class="set"><span>Full screen</span><button class="btn" data-s="full"></button></div>
+    <p class="keys">${touch ? 'Drag an empty spot to look round the table. Pinch to zoom.' : 'Arrow keys and Enter move pieces. Drag an empty spot to look round, scroll to zoom. U undo, H hint, F turn, V flat board, M sound, R rule book, P pause.'}</p><button class="btn main" data-a="back" style="width:100%">${playing ? 'Back to the game' : 'Done'}</button>${playing ? '<div class="row"><button class="btn" data-a="menu">Leave to main menu</button></div>' : ''}`, (el, close) => {
     const paint = () => { const l = label(); for (const b of el.querySelectorAll<HTMLElement>('[data-s]')) b.textContent = l[b.dataset.s as 'turn']; }; paint();
+    el.querySelector<HTMLElement>('[data-s=sound]')!.onclick = () => { sound.toggle(); paint(); };
     el.querySelector<HTMLElement>('[data-s=turn]')!.onclick = () => { settings.turn = !settings.turn; store.set('settings', settings); paint(); };
     el.querySelector<HTMLElement>('[data-s=quality]')!.onclick = () => { settings.quality = settings.quality === 'high' ? 'low' : 'high'; store.set('settings', settings); location.search = ''; if (!location.search) location.reload(); };
     el.querySelector<HTMLElement>('[data-s=full]')!.onclick = () => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(paint).catch(() => {}); };
     for (const b of el.querySelectorAll<HTMLElement>('[data-a]')) b.onclick = () => close(b.dataset.a!);
   }, 'back');
-  if (a === 'menu') title();
+  if (!net) easing = Math.max(0, easing - 1); if (a === 'menu') title(); else if (a === 'pause') void pause(); else if (a === 'book') void rules();
+}
+// ---- a move that is not allowed, the rule book, and pausing
+let hush: (() => void) | null = null;
+/** Stop explaining. */
+function quiet(): void { blame = []; hush?.(); hush = null; }
+function tell(r: Refusal): void {
+  quiet(); sound.no(); blame = r.squares; const e = html(`<div class="toast why"><span>${esc(r.text)}</span><button class="btn">Rules</button></div>`); said.append(e); while (said.children.length > 3) said.firstChild!.remove();
+  const t = setTimeout(() => { if (hush === end) { quiet(); show(false); } }, 9000), end = () => { clearTimeout(t); e.remove(); }; hush = end; e.querySelector('button')!.onclick = () => { quiet(); show(false); void rules(r.page); };
+}
+/** Say why this piece may not go there, or anywhere. It stays in hand, so you can try another square. */
+function explain(from: Square, to: Square | null = null): void { const r = whyNot(match.chess, from, to); if (r) { tell(r); show(false); } }
+/** Pressed a square that is neither one of your pieces nor a legal move. */
+function missed(sq: Square): void {
+  if (review || drill?.done || match.result) return; const p = match.chess.get(sq);
+  if (selected) { explain(selected, sq); return; } if (!p) return;
+  if (net && !net.side) return; const foe = net?.side ? other(net.side) : solo ? other(solo.seat) : other(match.turn);
+  if (p.color === foe) tell({ text: `That piece belongs to ${match.names[foe]}.${mine() ? ` You have ${foe === 'w' ? 'steel' : 'brass'}.` : ''}`, squares: [], page: 'moves' }); else tell({ text: `Not yet. It is ${match.names[match.turn]}'s move.`, squares: [], page: 'moves' });
+}
+/** Above nought while a card has stopped the clocks here. Online, both sides stop together instead: see `Online.pause`. */
+let easing = 0, reading = false, held: Color | null = null, unpause: (() => void) | null = null;
+async function rules(first: Chapter = 'moves'): Promise<void> {
+  if (reading) return; const n = net, here = match, stop = !!n?.side && match.running && !n.heldBy; if (stop) n.pause(true); if (!net) easing++; reading = true;
+  await card<boolean>(rulesCard(match.running && (!n || !!n.heldBy)), (el, close) => { wireRules(el, first, art, RANKS); el.querySelector<HTMLElement>('[data-n]')!.onclick = () => close(true); }, true);
+  reading = false; if (!n) { if (here === match) easing = Math.max(0, easing - 1); } else if (n === net) { if (stop) n.pause(false); else if (n.heldBy) void pauseCard(); }
+}
+async function pause(): Promise<void> { if (!playing || !match.running || (net && !net.side)) return; if (net) net.pause(true); await pauseCard(); }
+async function pauseCard(): Promise<void> {
+  const n = net, here = match; if (unpause || (n && !n.heldBy)) return; const by = n?.heldBy, theirs = !!n && by !== n.side; if (n) held = by!; else easing++;
+  const a = await card<string>(`<h2>Paused</h2><p>${theirs ? `${esc(match.names[by!])} has stopped the clocks. They will start again when ${esc(match.names[by!])} is ready.` : n ? 'Both clocks have stopped. Your friend can see that you have paused.' : 'Both clocks have stopped.'}</p><div class="stopped">${(['w', 'b'] as const).map((c) => `<span><i class="pip ${c}"></i>${clockText(match.clock[c])}</span>`).join('')}</div>${theirs ? '<button class="btn wide" data-a="go" hidden>They have gone. Carry on</button>' : '<button class="btn main" data-a="go" style="width:100%">Carry on</button>'}<div class="row"><button class="btn" data-a="book">Rule book</button><button class="btn" data-a="menu">Main menu</button></div>`, (el, close) => {
+    unpause = () => close('over'); for (const b of el.querySelectorAll<HTMLElement>('[data-a]')) b.onclick = () => close(b.dataset.a!);
+    // Nobody should be stuck because the other player paused and left
+    if (theirs) { const t = setInterval(() => { if (!el.isConnected) clearInterval(t); else el.querySelector<HTMLElement>('[data-a=go]')!.hidden = n.isHere(by!) || !n.side; }, 1000); }
+  }, theirs ? 'stay' : 'go');
+  unpause = null; if (here !== match && !n) return; if (!n) easing = Math.max(0, easing - 1); else if (n !== net) return;
+  if (a === 'menu') title(); else if (a === 'book') { await rules(); if (!n && here === match && playing) void pauseCard(); } else if (a === 'go') n?.pause(false); else if (a === 'stay' && n?.heldBy) setTimeout(() => { if (n === net && n.heldBy && !closeCard && !reading) void pauseCard(); }, 0);
 }
 const say = async () => { const l = await card<number>(`<h2>Say something</h2><div class="lines">${LINES.map((t, i) => `<button class="btn" data-l="${i}">${t}</button>`).join('')}</div>`, (el, close) => { for (const b of el.querySelectorAll<HTMLElement>('[data-l]')) b.onclick = () => close(Number(b.dataset.l)); }, -1); if (l >= 0) net?.say(l); };
 
 // ---- a friend, somewhere else
 const desk: Desk = {
-  match: () => match, begin: (m, seat) => start(m, seat), refresh: () => { if (playing) show(); }, toast, ask, sound: (k) => (k === 'join' ? sound.check() : sound.tap()), ended: () => { show(); void finish(); },
+  match: () => match, begin: (m, seat) => start(m, seat), refresh: () => { if (playing) show(); }, toast, ask, held(by) { show(); const c = by ?? held; held = by; if (c && c !== net?.side && (!by || reading)) toast(by ? 'I have paused the match.' : 'Ready. Play on.', c); if (by) { if (!reading) void pauseCard(); } else unpause?.(); }, sound: (k) => (k === 'join' ? sound.check() : sound.tap()), ended: () => { show(); void finish(); },
   theirMove(next) {
-    const l = next.last!; closeCard?.(); if (busy) { table.finish(); busy = 0; } select(null);
+    const l = next.last!; if (!reading) closeCard?.(); if (busy) { table.finish(); busy = 0; } select(null);
     const m = match.play(l.from, l.to, l.promotion); if (!m) { desk.replace(next); return; } match.clock = next.clock; match.result = next.result; lowTick = 0;
     if (document.hidden) { table.sync(match); show(); if (match.result) void finish(); } else void moved(m, false);
   },
@@ -230,7 +269,7 @@ async function approve(w: number): Promise<boolean> {
 async function botMove(w: number): Promise<void> {
   const s = solo!, bot = botOf(s.bot), here = match, t0 = performance.now(), left = match.time ? match.clock[match.turn] : Infinity, ms = left === Infinity ? 60_000 : Math.max(120, Math.min(2500, left / 25)); thinking = true; show();
   let c = await brain.bot(match, s.bot, ms); if (w !== watch || here !== match) return; c ??= choose(setUp(match.from, match.moves.map(uci)), bot, 250); if (!c) return;
-  const pause = Math.min(left / 40, 550 + Math.random() * 650) - (performance.now() - t0); if (pause > 0) await new Promise((d) => setTimeout(d, pause)); if (w !== watch || here !== match || match.result) return;
+  const pause = Math.min(left / 40, 550 + Math.random() * 650) - (performance.now() - t0); if (pause > 0) await new Promise((d) => setTimeout(d, pause)); while (easing && w === watch && here === match) await new Promise((d) => setTimeout(d, 150)); if (w !== watch || here !== match || match.result) return;
   thinking = false; const m = match.play(c.move.slice(0, 2) as Square, c.move.slice(2, 4) as Square, c.move[4] as PieceSymbol | undefined); if (!m) return; hint = []; chatter(m, c.score); save();
   if (document.hidden) { table.sync(match); show(); if (match.result) void finish(); else void next(m); } else void moved(m, false);
 }
@@ -328,7 +367,7 @@ async function enterMatch(code: string): Promise<void> {
   if (net?.code === code) return; if (net) leave(); if (playing) title(); const turn = ++entering, known = localStorage.getItem(`gg.room.${code}`);
   const name = known && myName() ? myName() : await card<string | null>(`${crest()}<h2>You have been invited</h2><p>A friend wants a game of chess.</p>${nameField(myName())}<button class="btn main" data-y style="width:100%">Go in</button>`, (el, close) => { const i = el.querySelector<HTMLInputElement>('[data-me]')!, go = () => close(i.value.trim() || 'Friend'); el.querySelector<HTMLElement>('[data-y]')!.onclick = go; i.onkeydown = (e) => { if (e.key === 'Enter') { e.stopPropagation(); go(); } }; }, null);
   if (turn !== entering) return; if (name === null) { history.replaceState(null, '', location.pathname + location.search); return; }
-  store.set('me', name); const o = await Online.enter(code, name, desk); if (turn !== entering) { o.leave(); return; } net = o; if (playing) show();
+  store.set('me', name); const o = await Online.enter(code, name, desk); if (turn !== entering) { o.leave(); return; } net = o; if (playing) { show(); if (o.heldBy) void pauseCard(); }
   if (!o.room) { void card<string>(`${crest()}<h2>Finding the table</h2><p class="wait"><i></i>Looking for your friend. If they have closed the game, ask them to open it again.</p><button class="btn" data-a style="width:100%">Main menu</button>`, (el, close) => { el.querySelector<HTMLElement>('[data-a]')!.onclick = () => close('x'); }, 'closed').then((a) => { if (a === 'x') leave(); }); }
 }
 export type { Room };
@@ -356,22 +395,22 @@ titleEl.querySelector<HTMLElement>('[data-online]')!.onclick = () => void hostMa
 titleEl.querySelector<HTMLElement>('[data-back]')!.onclick = () => { const c = Online.last(); if (c) void enterMatch(c); };
 titleEl.querySelector<HTMLElement>('[data-set]')!.onclick = () => void menu();
 function title(): void {
-  if (playing) save(); if (net) { net.leave(); net = null; } playing = false; rest(); busy = 0; selected = cursor = hover = null; titleEl.hidden = false; hud.hidden = true; flat.el.hidden = true; titleEl.querySelector<HTMLElement>('[data-resume]')!.hidden = !store.get('match', null); titleEl.querySelector<HTMLElement>('[data-back]')!.hidden = !Online.last(); titleEl.querySelector('[data-solo]')!.classList.toggle('main', !store.get('match', null));
+  if (playing) save(); if (net) { net.leave(); net = null; } playing = false; rest(); quiet(); easing = 0; busy = 0; selected = cursor = hover = null; titleEl.hidden = false; hud.hidden = true; flat.el.hidden = true; titleEl.querySelector<HTMLElement>('[data-resume]')!.hidden = !store.get('match', null); titleEl.querySelector<HTMLElement>('[data-back]')!.hidden = !Online.last(); titleEl.querySelector('[data-solo]')!.classList.toggle('main', !store.get('match', null));
   match = new Match(); for (const [a, b] of [['e2', 'e4'], ['e7', 'e5'], ['g1', 'f3'], ['b8', 'c6'], ['f1', 'c4'], ['f8', 'c5']] as [Square, Square][]) match.play(a, b);
   table.sync(match); table.mark({ selected: null, legal: [], last: undefined, check: null, cursor: null, hover: null }); layout();
 }
 
 // ---- hands
 const ready = () => playing && !busy && !closeCard && !match.result;
-const at = (x: number, y: number) => (settings.flat ? flat.pick(x, y) : table.pick(x, y, selected ? match.legal(selected).map((m) => m.to) : []));
-let down: { x: number; y: number; from: Square | null; drag: boolean; was: boolean } | null = null; const fingers = new Map<number, { x: number; y: number }>(); let pinch = 0;
+const at = (x: number, y: number) => (settings.flat ? flat.pick(x, y) : table.pick(x, y, selected ? match.legal(selected).map((m) => m.to) : [], match.turn, selected));
+let down: { x: number; y: number; from: Square | null; drag: boolean; was: boolean; miss?: Square } | null = null; const fingers = new Map<number, { x: number; y: number }>(); let pinch = 0;
 for (const el of [canvas, flat.el] as HTMLElement[]) {
   el.addEventListener('pointerdown', (e) => {
     sound.wake(); if (!playing) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size > 1) { if (down?.drag && down.from) { table.release(true); flat.release(); select(null); } down = null; return; }
     try { el.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } cursor = null; const sq = ready() && e.button === 0 ? at(e.clientX, e.clientY) : null;
     down = { x: e.clientX, y: e.clientY, from: null, drag: false, was: false }; if (!sq) return;
     if (selected && selected !== sq && match.legal(selected).some((m) => m.to === sq)) { const f = selected; down = null; void tryMove(f, sq); return; }
-    if (myPiece(sq)) { down.from = sq; down.was = selected === sq; if (!down.was) select(sq); } else if (selected) { select(null); if (match.chess.get(sq)) sound.no(); }
+    if (myPiece(sq)) { down.from = sq; down.was = selected === sq; if (!down.was) { select(sq); explain(sq); } } else down.miss = sq;
   });
   el.addEventListener('pointermove', (e) => {
     const f = fingers.get(e.pointerId), dx = f ? e.clientX - f.x : 0, dy = f ? e.clientY - f.y : 0; if (f) { f.x = e.clientX; f.y = e.clientY; }
@@ -382,10 +421,10 @@ for (const el of [canvas, flat.el] as HTMLElement[]) {
     if (down.from && ready()) { el.style.cursor = 'grabbing'; if (settings.flat) flat.drag(down.from, e.clientX, e.clientY); else { table.drag(down.from, e.clientX, e.clientY); const sq = table.floor(e.clientX, e.clientY); if (sq !== hover) { hover = sq; show(false); } } } else if (!down.from && !settings.flat) stage.orbit(-dx * 0.006, -dy * 0.005);
   });
   const up = (e: PointerEvent) => {
-    fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; const d = down; down = null; if (!d?.from) return;
-    if (!d.drag) { if (d.was) select(null); return; }
+    fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; const d = down; down = null; if (d?.miss && !d.drag && e.type === 'pointerup' && ready()) missed(d.miss); if (!d?.from) return;
+    if (!d.drag) { if (d.was) { const b = settings.flat || e.type !== 'pointerup' ? null : table.behind(e.clientX, e.clientY, match.turn, d.from); select(b); if (b) explain(b); } return; }
     const to = settings.flat ? flat.pick(e.clientX, e.clientY) : table.floor(e.clientX, e.clientY), good = e.type === 'pointerup' && !!to && ready() && match.legal(d.from).some((m) => m.to === to);
-    table.release(!good); flat.release(); hover = null; if (good) { const f = d.from, c = match; void tryMove(f, to!, true).then((ok) => { if (!ok && c === match) table.sync(match); }); } else { select(null); if (to && to !== d.from) sound.no(); }
+    table.release(!good); flat.release(); hover = null; if (good) { const f = d.from, c = match; void tryMove(f, to!, true).then((ok) => { if (!ok && c === match) table.sync(match); }); } else if (e.type === 'pointerup' && to && to !== d.from && ready()) { select(null); explain(d.from, to); } else select(null);
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', (e) => { if (playing && !settings.flat) { e.preventDefault(); stage.zoom(Math.exp(e.deltaY * 0.001)); } }, { passive: false }); el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -397,8 +436,8 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (closeCard) closeCard(); else if (selected) select(null); else if (playing) void menu(); return; }
   if (!playing || closeCard) return; if (review?.report && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); goTo(review.ply + (e.key === 'ArrowLeft' ? -1 : 1)); return; } const k = e.key.toLowerCase(), dir = ({ arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] } as Record<string, number[]>)[k];
   if (dir) { e.preventDefault(); const s = side === 'w' ? 1 : -1, c = cursor ?? selected ?? (side === 'w' ? 'e2' : 'e7'); const f = Math.min(7, Math.max(0, c.charCodeAt(0) - 97 + (cursor ? dir[0] * s : 0))), r = Math.min(8, Math.max(1, Number(c[1]) + (cursor ? dir[1] * s : 0))); cursor = `${'abcdefgh'[f]}${r}` as Square; show(false); }
-  else if ((k === 'enter' || k === ' ') && cursor && ready() && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); if (selected && match.legal(selected).some((m) => m.to === cursor)) void tryMove(selected, cursor); else select(myPiece(cursor) && selected !== cursor ? cursor : null); }
-  else if (k === 'u') void act('undo'); else if (k === 'f') void act('flip'); else if (k === 'v') void act('view'); else if (k === 'm') void act('sound'); else if (k === 'h') void act('hint');
+  else if ((k === 'enter' || k === ' ') && cursor && ready() && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); if (selected && match.legal(selected).some((m) => m.to === cursor)) void tryMove(selected, cursor); else if (myPiece(cursor)) { const on = selected !== cursor ? cursor : null; select(on); if (on) explain(on); } else missed(cursor); }
+  else if (k === 'u') void act('undo'); else if (k === 'f') void act('flip'); else if (k === 'v') void act('view'); else if (k === 'm') { sound.toggle(); toast(sound.muted ? 'Sound off' : 'Sound on'); } else if (k === 'r') void act('rules'); else if (k === 'p') void pause(); else if (k === 'h') void act('hint');
 });
 addEventListener('resize', layout); addEventListener('hashchange', () => { const c = Online.codeIn(location.hash); if (c) void enterMatch(c); }); addEventListener('pagehide', () => playing && save()); document.addEventListener('visibilitychange', () => { if (document.hidden && playing) save(); });
 
@@ -406,7 +445,7 @@ addEventListener('resize', layout); addEventListener('hashchange', () => { const
 let last = performance.now(), saved = 0; title(); stage.drift = 1;
 function frameClock(now: number): number {
   const real = Math.max(0, now - last); last = now;
-  if (playing && match.running) {
+  if (playing && match.running && !easing) {
     if (net ? net.tick(match, real) : match.tick(real)) { closeCard?.(); clocks(); void finish(); } else { clocks(); const s = Math.ceil(match.clock[match.turn] / 1000); if (s <= 10 && s !== lowTick && mine()) { lowTick = s; sound.tick(); } if (now - saved > 4000) { saved = now; save(); } }
   }
   return real;
@@ -420,5 +459,5 @@ setInterval(() => { document.title = playing && net?.side && !match.result && ne
 requestAnimationFrame(frame); load.style.opacity = '0'; setTimeout(() => load.remove(), 900);
 if (Online.codeIn(location.hash)) void enterMatch(Online.codeIn(location.hash)!); else if (location.hash.startsWith('#m=')) toast('That match link is not complete. Ask for it again.');
 // Handles for the checks in tools/
-Object.assign(window, { gg: { get match() { return match; }, stage, table, start, Match, play: (a: Square, b: Square) => tryMove(a, b), select, get busy() { return busy > 0; }, get net() { return net; }, get solo() { return solo; }, get drill() { return drill; }, get review() { return review; }, drills: DRILLS, coached: () => coachEl.textContent, project: (sq: Square, y = 0) => { const v = stage.camera.position.clone().set(sq.charCodeAt(0) - 100.5, y, 4.5 - Number(sq[1])).project(stage.camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; } } });
+Object.assign(window, { gg: { get match() { return match; }, stage, table, start, Match, play: (a: Square, b: Square) => tryMove(a, b), select, get busy() { return busy > 0; }, get net() { return net; }, get solo() { return solo; }, get drill() { return drill; }, get review() { return review; }, drills: DRILLS, coached: () => coachEl.textContent, get blame() { return blame; }, get selected() { return selected; }, get easing() { return easing; }, project: (sq: Square, y = 0) => { const v = stage.camera.position.clone().set(sq.charCodeAt(0) - 100.5, y, 4.5 - Number(sq[1])).project(stage.camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; } } });
 export type { Move };

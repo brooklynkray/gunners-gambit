@@ -35,8 +35,8 @@ export class Stage {
   private hiddenInMirror: THREE.Object3D[] = [];
   private flames: { light: THREE.PointLight; base: number; seed: number }[] = [];
   /** Where the camera sits: angle round the table, tilt from straight down, and zoom. */
-  private view = { a: 0, t: 0.8, z: 1 };
-  private aim = { a: 0, t: 0.8, z: 1 };
+  private view = { a: 0, t: 0.6, z: 1 };
+  private aim = { a: 0, t: 0.6, z: 1 };
   pad = { l: 0, r: 0, t: 0, b: 0 };
   /** 0 is playing; 1 is the slow title drift. */
   drift = 0;
@@ -48,7 +48,7 @@ export class Stage {
   private fitDist = 18;
   /** Drops below 1 by itself when a computer cannot keep up. */
   private sharp = 1; private slow = 0; private frames = 0;
-  private rest = 0.8;
+  private rest = 0.6;
 
   constructor(canvas: HTMLCanvasElement, public quality: Quality) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -217,7 +217,8 @@ export class Stage {
     this.camera.aspect = w / h; this.camera.setViewOffset(w, h, (p.r - p.l) / 2, (p.b - p.t) / 2, w, h);
     const test = new THREE.PerspectiveCamera(this.camera.fov, w / h, 0.5, 120), v = new THREE.Vector3(); let d = 9;
     // Tall screens look more from above, so the board fills the width and pieces do not hide each other
-    const rest = fw / fh < 0.95 ? 0.42 : 0.8; if (rest !== this.rest) { this.aim.t += rest - this.rest; this.rest = rest; }
+    // Any lower than 0.6 and the king hides the pawn in front of him, so people pick up the wrong one
+    const rest = fw / fh < 0.95 ? 0.42 : 0.6; if (rest !== this.rest) { this.aim.t += rest - this.rest; this.rest = rest; }
     for (; d < 60; d += 0.25) { this.pose(test, 0, this.aim.t, d); test.updateMatrixWorld(); test.updateProjectionMatrix(); let ok = true; for (const x of [-4.75, 4.75]) for (const [y, z] of [[0, 4.75], [1.2, -4.5]]) { v.set(x, y, z).project(test); if (Math.abs(v.x) * w > fw * 0.985 || Math.abs(v.y) * h > fh * 0.97) ok = false; } if (ok) break; }
     this.fitDist = d;
   }

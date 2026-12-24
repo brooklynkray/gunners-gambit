@@ -1,13 +1,13 @@
 // Playing a friend over the internet: opening a room, sitting down, and keeping both tables the same.
 import { Match, other, type Color, type TimeControl } from '../chess/match';
 import { Link, type Ask } from './link';
-import { believe, CODE, emptySeat, join, namesOf, newCode, openRoom, readRoom, rematch, seatOf, withMatch, type Consent, type Room, type Seat } from './room';
+import { believe, CODE, emptySeat, join, laterHold, namesOf, newCode, openRoom, readRoom, rematch, seatOf, withMatch, type Consent, type Room, type Seat } from './room';
 
 export const LINES = ['Good move.', 'Ooh, nice.', 'Have that!', 'Oops...', 'Your move, mate.', 'Well played.'];
 /** What the online side needs from the table in front of the player. */
 export interface Desk {
   match(): Match; begin(m: Match, side: Color): void; theirMove(next: Match): void; replace(m: Match): void; ended(): void; refresh(): void;
-  toast(text: string, who?: Color): void; ask(title: string, text: string, yes: string, no: string): Promise<boolean>; sound(k: 'say' | 'join'): void;
+  toast(text: string, who?: Color): void; ask(title: string, text: string, yes: string, no: string): Promise<boolean>; sound(k: 'say' | 'join'): void; held(by: Color | null): void;
   waiting(url: string): void; invited(r: Room, sit: Color | null, take: () => void): void; closed(): void;
 }
 
@@ -37,7 +37,7 @@ export class Online {
     const o = new Online(code, { id: await (me ??= identity()), name }, desk); let at = 0;
     try { const s = JSON.parse(localStorage.getItem(`gg.room.${code}`)!) as { room: unknown; at: number } | null; const r = s && readRoom(s.room); if (r && seatOf(r, o.self.id)) { o.room = r; at = s!.at; } } catch { /* start fresh */ }
     // Time does not stop because a page was closed
-    if (o.room?.match && at) { const m = Match.load(o.room.match); if (m.running) { m.clock[m.turn] = Math.max(1, m.clock[m.turn] - Math.max(0, Date.now() - at)); o.room = { ...o.room, match: m.save() }; } }
+    if (o.room?.match && at) { const m = Match.load(o.room.match); if (m.running && !o.room.hold?.by) { m.clock[m.turn] = Math.max(1, m.clock[m.turn] - Math.max(0, Date.now() - at)); o.room = { ...o.room, match: m.save() }; } }
     o.connect(); if (o.room?.match) o.open(); else if (o.room) desk.waiting(Online.linkFor(code)); return o;
   }
 
@@ -56,7 +56,10 @@ export class Online {
   get foeName(): string { return this.foe?.name ?? 'Your friend'; }
   get foeHere(): boolean { return !!this.foe && this.here.has(this.foe.id); }
   isHere(c: Color): boolean { const s = this.room?.seats[c]; return !!s && (s.id === this.self.id ? this.up : this.here.has(s.id)); }
-  get myTurn(): boolean { return !!this.side && this.desk.match().turn === this.side && this.pending !== 'undo'; }
+  get heldBy(): Color | null { return this.room?.hold?.by ?? null; }
+  /** Stop both clocks, or start them again. */
+  pause(on: boolean): void { if (!this.room || !this.side || on === !!this.heldBy) return; this.room = { ...this.room, hold: { n: (this.room.hold?.n ?? 0) + 1, by: on ? this.side : null } }; this.keep(); this.link.room({ ...this.room, match: this.room.match && { ...this.room.match, clock: { ...this.desk.match().clock } } }); this.desk.refresh(); }
+  get myTurn(): boolean { return !!this.side && !this.heldBy && this.desk.match().turn === this.side && this.pending !== 'undo'; }
 
   private keep(): void { if (!this.room || !seatOf(this.room, this.self.id)) return; const live = this.seated && this.room.match ? { ...this.room, match: { ...this.room.match, clock: { ...this.desk.match().clock } } } : this.room; localStorage.setItem(`gg.room.${this.code}`, JSON.stringify({ room: live, at: Date.now() })); localStorage.setItem('gg.online', this.code); for (const k of Object.keys(localStorage)) if (k.startsWith('gg.room.') && k !== `gg.room.${this.code}`) localStorage.removeItem(k); }
   save(): void { this.keep(); }
@@ -64,7 +67,9 @@ export class Online {
   private open(): void { this.seated = true; this.foeWants = null; this.clear(); this.side = seatOf(this.room!, this.self.id); this.desk.begin(Match.load(this.room!.match!), this.side ?? 'w'); }
 
   private receive(r: Room): void {
-    if (this.stopped || !believe(this.room, r, this.self.id, this.consent)) return;
+    if (this.stopped) return; const same = !!this.room && this.room.game === r.game && this.room.seats.w?.id === r.seats.w?.id && this.room.seats.b?.id === r.seats.b?.id;
+    if (same) { const was = this.heldBy, hold = laterHold(this.room!.hold, r.hold); r = { ...r, hold }; if (hold !== this.room!.hold && this.room!.hold?.n !== hold?.n || was !== (hold?.by ?? null)) { this.room = { ...this.room!, hold }; this.keep(); if (this.seated && was !== this.heldBy) this.desk.held(this.heldBy); } }
+    if (!believe(this.room, r, this.self.id, this.consent)) return;
     const old = this.room; this.room = r; this.keep();
     if (!r.match) { if (!this.seated) this.desk.invited(r, seatOf(r, this.self.id) ? null : emptySeat(r), () => this.link.sit()); return; }
     if (!this.seated) { if (seatOf(r, this.self.id)) { this.desk.sound('join'); this.open(); } else if (!old || !old.match) this.desk.invited(r, null, () => this.open()); return; }
@@ -98,6 +103,7 @@ export class Online {
 
   /** Run the clocks. True when a flag has fallen. The other player gets a moment's grace in case their move is still on its way. */
   tick(m: Match, ms: number): boolean {
+    if (this.heldBy) return false;
     if (!m.running || !this.side) { if (m.running) m.clock[m.turn] = Math.max(0, m.clock[m.turn] - ms); return false; }
     if (m.turn !== this.side && m.clock[m.turn] <= ms) { m.clock[m.turn] = 0; this.grace += ms; if (this.grace < 3000) return false; }
     else this.grace = 0;

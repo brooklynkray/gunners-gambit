@@ -5,7 +5,7 @@ import type { PieceKit } from './pieces';
 import { squareAt, squareFrom, TABLE_Y, type Stage } from './stage';
 import type { Fx } from './fx';
 
-export interface Marks { selected: Square | null; legal: Move[]; last: Move | undefined; check: Square | null; cursor: Square | null; hover: Square | null; /** squares the coach is pointing at */ hint?: Square[] }
+export interface Marks { selected: Square | null; legal: Move[]; last: Move | undefined; check: Square | null; cursor: Square | null; hover: Square | null; /** squares the coach is pointing at */ hint?: Square[]; /** squares to blame for a move that is not allowed */ blame?: Square[] }
 export interface Cues { place(strength: number): void; capture(gun: boolean): void; lift(): void }
 interface Tween { t: number; dur: number; delay: number; step(k: number): void; done(): void }
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -28,7 +28,7 @@ export class Table {
     this.marks = {
       last: flat(new THREE.PlaneGeometry(0.985, 0.985), 0xf0b020, 0.42, 2, 0.003), selected: flat(new THREE.PlaneGeometry(0.985, 0.985), 0xffc21f, 0.72, 1, 0.004),
       check: flat(new THREE.PlaneGeometry(0.985, 0.985), 0xe01818, 0.6, 1, 0.004), edge: flat(new THREE.CircleGeometry(0.17, 36), 0x140a04, 0.75, 64, 0.0055), dot: flat(new THREE.CircleGeometry(0.13, 36), 0xffc23a, 1, 64, 0.006),
-      ring: flat(new THREE.RingGeometry(0.4, 0.47, 48), 0xff5a36, 0.9, 32, 0.006), cursor: flat(frame(), 0xfff1c4, 0.95, 1, 0.007), hover: flat(frame(), 0xfff1c4, 0.5, 1, 0.0065), hint: flat(new THREE.PlaneGeometry(0.985, 0.985), 0x0a62ff, 0.72, 2, 0.0045),
+      ring: flat(new THREE.RingGeometry(0.4, 0.47, 48), 0xff5a36, 0.9, 32, 0.006), cursor: flat(frame(), 0xfff1c4, 0.95, 1, 0.007), hover: flat(frame(), 0xfff1c4, 0.5, 1, 0.0065), hint: flat(new THREE.PlaneGeometry(0.985, 0.985), 0x0a62ff, 0.72, 2, 0.0045), blame: flat(new THREE.PlaneGeometry(0.985, 0.985), 0xe01818, 0.6, 16, 0.0045),
     };
   }
 
@@ -98,19 +98,24 @@ export class Table {
   release(home: boolean): void { const h = this.held; this.held = null; if (!h || !home) return; const a = h.g.position.clone(), b = squareAt(h.from); this.raised = null; void this.tween(0.2, (k) => { h.g.position.lerpVectors(a, b, ease(k)); }); }
 
   private aimRay(x: number, y: number): void { this.ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.stage.camera); }
-  /** The square a pointer means: the piece it touches, or the wood under it when that is a legal place to go. */
-  pick(x: number, y: number, legal: Square[] = []): Square | null {
+  /** The square a pointer means. One of your own pieces (`own`) always wins, unless it is the one in hand (`held`): its head may cover the square behind it. Then the wood, when that is a legal place to go, then whatever piece it touches. */
+  pick(x: number, y: number, legal: Square[] = [], own?: Color, held?: Square | null): Square | null {
     this.aimRay(x, y); const p = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()), floor = p && squareFrom(p.x, p.z);
-    if (floor && legal.includes(floor)) return floor;
-    const hit = this.ray.intersectObjects([...this.on.values()].filter((g) => g !== this.held?.g), true)[0];
-    if (hit) for (const [sq, g] of this.on) { let o: THREE.Object3D | null = hit.object; while (o) { if (o === g) return sq; o = o.parent; } }
-    return floor;
+    const hit = this.ray.intersectObjects([...this.on.values()].filter((g) => g !== this.held?.g), true)[0]; let touched: Square | null = null;
+    if (hit) for (const [sq, g] of this.on) { let o: THREE.Object3D | null = hit.object; while (o) { if (o === g) touched = sq; o = o.parent; } }
+    if (touched && touched !== held && own && this.on.get(touched)!.userData.color === own) return touched;
+    return floor && legal.includes(floor) ? floor : touched ?? floor;
+  }
+  /** Another of your pieces under the pointer, hidden behind the one in hand. */
+  behind(x: number, y: number, own: Color, held: Square): Square | null {
+    this.aimRay(x, y); const near = this.on.get(held); if (!near || !this.ray.intersectObject(near, true).length) return null; let best: Square | null = null, far = Infinity;
+    for (const [sq, g] of this.on) if (sq !== held && g.userData.color === own) { const h = this.ray.intersectObject(g, true)[0]; if (h && h.distance < far) { far = h.distance; best = sq; } } return best;
   }
   floor(x: number, y: number): Square | null { this.aimRay(x, y); const p = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.12), new THREE.Vector3()); return p && squareFrom(p.x, p.z); }
 
   mark(m: Marks): void {
     const set = (k: string, s: (Square | null | undefined)[]) => { const o = this.marks[k], list = s.filter(Boolean) as Square[]; list.forEach((q, i) => o.setMatrixAt(i, new THREE.Matrix4().setPosition(squareAt(q)))); o.count = list.length; o.instanceMatrix.needsUpdate = true; };
-    set('last', [m.last?.from, m.last?.to]); set('selected', [m.selected]); set('check', [m.check]); set('cursor', [m.cursor]); set('hover', [m.hover]); set('hint', m.hint ?? []);
+    set('last', [m.last?.from, m.last?.to]); set('selected', [m.selected]); set('check', [m.check]); set('cursor', [m.cursor]); set('hover', [m.hover]); set('hint', m.hint ?? []); set('blame', m.blame ?? []);
     set('edge', m.legal.filter((l) => !l.captured).map((l) => l.to)); set('dot', m.legal.filter((l) => !l.captured).map((l) => l.to)); set('ring', [...new Set(m.legal.filter((l) => l.captured).map((l) => l.to))]);
   }
   get moving(): boolean { return this.tweens.length > 0 || !!this.held; }

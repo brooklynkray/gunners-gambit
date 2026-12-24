@@ -1,5 +1,16 @@
 # Changes
 
+## 0.4.0 (24 December 2026)
+
+It tells you why.
+
+- Try a move that is not allowed and the game says what is stopping it, in plain words, and lights up the piece to blame. Pins, checks, castling, blocked pawns, all of it
+- A rule book, with pictures, one press away in every match (`R`)
+- Pause (`P`, or in the menu). Online, both clocks stop and your friend sees why. Opening the rule book in a timed match pauses it too
+- Fixed: on a computer, the king hid the pawn in front of him, so clicking that pawn picked up the king. You now sit a little higher, and a second click takes the piece behind
+- Fixed: with a piece in hand, clicking another of your own could send the first one to the square behind it
+- Sound has moved into the menu (`M` still works)
+
 ## 0.3.0 (24 December 2026)
 
 Play the computer, and learn from it.

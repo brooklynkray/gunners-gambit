@@ -38,7 +38,11 @@ Needs Node 22 or newer. Your browser opens on the game.
 | Queen | Master Gunner |
 | King | Commanding Officer |
 
-Click or drag to move. Arrow keys and Enter work too. Drag an empty spot to look round the table, scroll to zoom. `U` undo, `H` hint, `F` turn the table, `V` flat 2D board, `M` sound, `Esc` menu.
+Click or drag to move. Arrow keys and Enter work too. Drag an empty spot to look round the table, scroll to zoom. `U` undo, `H` hint, `F` turn the table, `V` flat 2D board, `R` rule book, `P` pause, `M` sound, `Esc` menu.
+
+Try a move that is not allowed and the game tells you why. The **rule book** has every rule with pictures. Opening it in a timed match stops both clocks, online too.
+
+![The rule book, open at pins](docs/rules.jpg)
 
 ## What is done, and what is next
 

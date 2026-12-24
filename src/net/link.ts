@@ -28,7 +28,7 @@ export class Link {
     ch.on('presence', { event: 'sync' }, () => this.on.people(new Set(Object.keys(ch.presenceState()))));
     ch.subscribe((s) => { if (ch !== this.ch || this.closed) return; const up = s === 'SUBSCRIBED'; if (up !== this.up) { this.up = up; this.on.status(up); } if (up) { void ch.track({ name: cleanName(this.me.name) }); this.hello(); this.send('want', {}); } else this.reopen(2000 + Math.random() * 1500); });
   }
-  private sum(r: Room): string { return `${r.game}/${r.match?.pgn.length ?? -1}/${r.match?.result?.reason ?? ''}/${r.seats.w?.id}/${r.seats.b?.id}`; }
+  private sum(r: Room): string { return `${r.game}/${r.match?.pgn.length ?? -1}/${r.match?.result?.reason ?? ''}/${r.seats.w?.id}/${r.seats.b?.id}/${r.hold?.n ?? 0}${r.hold?.by ?? ''}`; }
   private send(event: string, body: object): void { if (this.up) void this.ch.send({ type: 'broadcast', event, payload: { ...body, from: this.me.id } }); }
   hello(): void { const r = this.on.current(); this.send('hello', { rev: r?.rev ?? 0, sum: r ? this.sum(r) : '' }); }
   room(r: Room): void { this.send('room', { room: r }); }

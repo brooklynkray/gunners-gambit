@@ -3,7 +3,9 @@ import { Match, other, type Color, type Saved, type TimeControl } from '../chess
 
 export interface Seat { id: string; name: string }
 /** Everything about a room. Each change raises `rev`; the higher `rev` wins. */
-export interface Room { v: 1; rev: number; game: number; time: TimeControl | null; seats: Record<Color, Seat | null>; match: Saved | null }
+export interface Room { v: 1; rev: number; game: number; time: TimeControl | null; seats: Record<Color, Seat | null>; match: Saved | null; hold?: Hold }
+/** A pause. It counts up by itself, apart from `rev`, so pausing can never clash with a move made at the same moment. */
+export interface Hold { n: number; by: Color | null }
 
 export const CODE = /^[a-z2-9]{12}$/;
 /** Room codes are long enough that nobody can stumble into a match by guessing. */
@@ -21,7 +23,7 @@ export function join(r: Room, me: Seat): Room | null {
   const n = { ...r, rev: r.rev + 1, seats: { ...r.seats, [side]: me } }; return { ...n, match: new Match(n.time, namesOf(n)).save() };
 }
 export function withMatch(r: Room, m: Match): Room { return { ...r, rev: r.rev + 1, match: m.save() }; }
-export function rematch(r: Room): Room { const n = { ...r, rev: r.rev + 1, game: r.game + 1, seats: { w: r.seats.b, b: r.seats.w } }; return { ...n, match: new Match(n.time, namesOf(n)).save() }; }
+export function rematch(r: Room): Room { const n = { ...r, rev: r.rev + 1, game: r.game + 1, seats: { w: r.seats.b, b: r.seats.w }, hold: undefined }; return { ...n, match: new Match(n.time, namesOf(n)).save() }; }
 
 const num = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const REASONS = ['checkmate', 'stalemate', 'repetition', 'fifty', 'material', 'resign', 'time', 'agreed', 'bare'];
@@ -32,6 +34,7 @@ export function readRoom(x: unknown): Room | null {
     const time = r.time === null ? null : num(r.time?.minutes) && r.time.minutes <= 180 && num(r.time.increment) && r.time.increment <= 60 ? { minutes: r.time.minutes, increment: r.time.increment } : undefined; if (time === undefined) return null;
     const seat = (s: Seat | null): Seat | null => { if (!s) return null; if (typeof s.id !== 'string' || !/^[\w-]{8,64}$/.test(s.id)) throw 0; return { id: s.id, name: cleanName(s.name) }; };
     const room: Room = { v: 1, rev: r.rev, game: r.game, time, seats: { w: seat(r.seats.w), b: seat(r.seats.b) }, match: null };
+    if (r.hold !== undefined) { if (!Number.isInteger(r.hold?.n) || r.hold.n < 1 || r.hold.n > 1e6 || ![null, 'w', 'b'].includes(r.hold.by)) return null; room.hold = { n: r.hold.n, by: r.hold.by }; }
     if (r.match) {
       const m = r.match; if (typeof m.pgn !== 'string' || m.pgn.length > 20_000 || !num(m.clock?.w) || !num(m.clock?.b)) return null;
       const res = m.result; if (res && (!REASONS.includes(res.reason) || ![null, 'w', 'b'].includes(res.winner))) return null;
@@ -49,6 +52,8 @@ export interface Consent { undo: boolean; draw: boolean; rematch: boolean }
 export const NONE: Consent = { undo: false, draw: false, rematch: false };
 
 const moves = (r: Room) => (r.match ? Match.load(r.match).chess.history() : []);
+/** Which of two pauses is the later. If both changed at once, paused wins, then brass. */
+export const laterHold = (a?: Hold, b?: Hold): Hold | undefined => { if (!a || !b) return a ?? b; if (a.n !== b.n) return a.n > b.n ? a : b; const k = (h: Hold) => (h.by === 'w' ? 2 : h.by === 'b' ? 1 : 0); return k(a) >= k(b) ? a : b; };
 const tie = (r: Room) => JSON.stringify([!r.match?.result, r.seats, r.match?.result, r.match?.pgn]);
 /** Should their version replace mine? Newer wins, but nobody may move my pieces, end my game or take moves back without my say. */
 export function believe(mine: Room | null, theirs: Room, me: string, ok: Consent): boolean {

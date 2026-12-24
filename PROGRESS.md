@@ -19,6 +19,10 @@ British English, no em dashes. Quality of the look comes first: nothing blocky.
 - In `main.ts`, `solo`, `drill` and `review` say which mode is on; `rest()` clears all three and stops the engine. `watch` goes up whenever the board changes, so late answers are thrown away.
 - Drills live in `src/engine/drills.json`, made by `tools/drills.mjs`. Every mate is proved by trying everything. If a bot changes, play it against its neighbours before trusting the order.
 
-Checks, with `npm run dev` running: `npm test`, `node tools/play.mjs mouse` (also `flat`, `keys`, `touch`, `speed`, `speed-nvidia`), `node tools/solo.mjs` (`match`, `coach`, `drills`, `review`, `phone`), `node tools/online.mjs match` (also `trouble`; `BASE=<url>` for the published game), `node tools/shot.mjs <name> "<js>"`. In 3D tests, click a piece by its head: its foot can be hidden behind the piece in front.
+- `src/chess/why.ts` says why a move is refused. Its test compares it with the rules engine on thousands of positions: it must stay silent for every legal move and answer every illegal one.
+- Pausing online is `room.hold`, which counts up apart from `rev`, so a pause and a move made at the same moment both survive. Locally it is `easing` in `main.ts`.
+- The camera rests at 0.6 on wide screens. Lower, and the king hides his own pawn (`tools/pick.mjs` checks).
+
+Checks, with `npm run dev` running: `node tools/why.mjs`, `node tools/pick.mjs`, `npm test`, `node tools/play.mjs mouse` (also `flat`, `keys`, `touch`, `speed`, `speed-nvidia`), `node tools/solo.mjs` (`match`, `coach`, `drills`, `review`, `phone`), `node tools/online.mjs match` (also `trouble`; `BASE=<url>` for the published game), `node tools/shot.mjs <name> "<js>"`. In 3D tests, click a piece by its head: its foot can be hidden behind the piece in front.
 
 Not real regiments: no Royal Artillery name, badge or motto. The badge is our own; the real one belongs to the MOD. Get the owner's OK before changing anything in their Supabase account.

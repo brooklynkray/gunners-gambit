@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Match, type Square } from '../src/chess/match';
-import { believe, cleanName, CODE, join, newCode, NONE, openRoom, readRoom, rematch, seatOf, withMatch, type Room } from '../src/net/room';
+import { believe, cleanName, CODE, join, laterHold, newCode, NONE, openRoom, readRoom, rematch, seatOf, withMatch, type Room } from '../src/net/room';
 const A = { id: 'aaaaaaaaaa', name: 'A' }, B = { id: 'bbbbbbbbbb', name: 'B' }, C = { id: 'cccccccccc', name: 'C' };
 const base = () => join(openRoom(A, 'w', { minutes: 5, increment: 3 }), B)!;
 const play = (r: Room, ...s: string[]) => s.reduce((q, t) => { const m = Match.load(q.match!); expect(m.play(t.slice(0, 2) as Square, t.slice(2, 4) as Square)).not.toBeNull(); return withMatch(q, m); }, r);
@@ -25,4 +25,9 @@ describe('who to believe', () => {
   it('will not swap my opponent for a stranger', () => { expect(believe(r, { ...r, rev: 50, seats: { ...r.seats, b: C } }, A.id, NONE)).toBe(false); });
   it('lets a resignation stand if I moved at the same moment', () => { const b = play(r, 'e7e5'), quit = over(b, (m) => m.resign('b')), mine = play(b, 'g1f3'); expect(believe(mine, quit, A.id, NONE)).toBe(true); expect(believe(quit, mine, B.id, NONE)).toBe(false); });
   it('lets a watcher follow along', () => { expect(believe(r, play(r, 'e7e5', 'g1f3'), 'watcher-01', NONE)).toBe(true); });
+});
+describe('pausing', () => {
+  it('travels with the room, and rubbish does not', () => { const r = { ...base(), hold: { n: 3, by: 'w' as const } }; expect(readRoom(JSON.parse(JSON.stringify(r)))).toEqual(r); expect(readRoom({ ...r, hold: { n: 0, by: 'w' } })).toBeNull(); expect(readRoom({ ...r, hold: { n: 1, by: 'x' } })).toBeNull(); });
+  it('agrees on the same pause whichever way round it is asked', () => { const all = [undefined, { n: 1, by: 'w' as const }, { n: 1, by: 'b' as const }, { n: 1, by: null }, { n: 2, by: null }]; for (const a of all) for (const b of all) expect(laterHold(a, b)).toEqual(laterHold(b, a)); expect(laterHold({ n: 1, by: 'w' }, { n: 2, by: null })!.by).toBeNull(); });
+  it('does not outlive a rematch', () => { expect(rematch({ ...base(), hold: { n: 1, by: 'w' } }).hold).toBeUndefined(); });
 });

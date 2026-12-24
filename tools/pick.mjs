@@ -1,0 +1,11 @@
+// Does clicking a piece pick that piece? Every one of your own pieces, with every other one already in hand. Dev server must be running.
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/chromium', env: { ...process.env, VK_DRIVER_FILES: '/usr/share/vulkan/icd.d/intel_icd.json' }, args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] }); let bad = 0;
+const GAMES = { 'queen to d3': 'd2d4 d7d5 d1d3 g8f6', 'queen to d2 then e3': 'd2d4 d7d5 d1d2 g8f6 d2e3 b8c6', 'queen out to h5': 'd2d4 d7d5 e2e3 g8f6 d1h5 b8c6', 'steel queen out': 'e2e4 d7d5 g1f3 d8d6 b1c3 d6e6 a2a3' };
+for (const [w, h] of [[1440, 900], [1000, 680], [390, 780]]) await Promise.all(Object.entries(GAMES).map(async ([name, line]) => {
+  const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: w < 900 }); await p.goto('http://localhost:5180/?q=low'); await p.waitForFunction(() => window.gg, null, { timeout: 40000 });
+  await p.evaluate((l) => { const m = new gg.Match(); for (const t of l.split(' ')) m.play(t.slice(0, 2), t.slice(2, 4)); gg.start(m); }, line); await p.waitForFunction(() => Math.abs(gg.stage.view.a - gg.stage.aim.a) < 0.002 && gg.stage.drift < 0.002); await p.waitForTimeout(200);
+  const r = await p.evaluate(() => { const m = gg.match, mine = m.chess.board().flat().filter((x) => x && x.color === m.turn), out = []; let n = 0; for (const a of mine) for (const t of mine) if (a !== t) for (const y of [0.12, 0.4, 0.65]) { const [X, Y] = gg.project(t.square, y), top = gg.table.pick(X, Y); if (top !== t.square) continue; n++; const got = gg.table.pick(X, Y, m.legal(a.square).map((q) => q.to), m.turn, a.square); if (got !== t.square) out.push(`${a.type}${a.square} in hand, clicked ${t.type}${t.square}, went to ${got}`); } const hid = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((f) => f + (m.turn === 'w' ? 2 : 7)).filter((s) => m.chess.get(s)?.type === 'p' && [0.3, 0.45, 0.6, 0.75].filter((y) => gg.table.pick(...gg.project(s, y), [], m.turn, null) === s).length < 3); return { n, out: [...out, ...hid.map((s) => `the pawn on ${s} is hidden`)] }; });
+  if (r.out.length) bad++; console.log(r.out.length ? '  FAIL' : '  pass', `${w}x${h}`, name, `${r.out.length} wrong of ${r.n}`, r.out.slice(0, 5).join(' | ')); await p.close();
+}));
+await b.close(); process.exit(bad ? 1 : 0);
