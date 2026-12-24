@@ -67,7 +67,7 @@ function log(): void {
   const h = (review?.whole ?? match).chess.history(), box = hud.querySelector('#log')!, now = review ? review.ply : h.length - 1, odd = (review?.whole ?? match).moves[0]?.color === 'b' ? 1 : 0; let o = '';
   const cell = (i: number) => (h[i] ? `<b data-ply="${i}" class="${i === now ? 'now' : ''} ${review?.report?.verdicts.find((v) => v.ply === i && ['mistake', 'blunder'].includes(v.grade)) ? 'bad' : ''}">${h[i]}</b>` : `<b>${i < 0 ? '...' : ''}</b>`);
   for (let i = -odd; i < h.length; i += 2) o += `<li><i>${(i + odd) / 2 + 1}</i>${cell(i)}${cell(i + 1)}</li>`;
-  box.innerHTML = o ? `<ol>${o}</ol>` : `<p>${esc(match.names.w)} moves first. ${touch ? 'Tap' : 'Click'} a piece, or drag it.</p>`; if (review) box.querySelector('.now')?.scrollIntoView({ block: 'nearest' }); else box.scrollTop = box.scrollHeight;
+  box.innerHTML = o ? `<ol>${o}</ol>` : `<p>${esc(match.names[match.turn])} ${match.from ? 'to move' : 'moves first'}. ${touch ? 'Tap' : 'Click'} a piece, or drag it.</p>`; if (review) box.querySelector('.now')?.scrollIntoView({ block: 'nearest' }); else box.scrollTop = box.scrollHeight;
 }
 const marks = (): Marks => ({ selected, legal: selected ? match.legal(selected) : [], last: match.last, check: match.chess.inCheck() ? match.kingSquare(match.turn) : null, cursor, hover: selected && hover && match.legal(selected).some((m) => m.to === hover) ? hover : null, hint });
 function show(all = true): void {
