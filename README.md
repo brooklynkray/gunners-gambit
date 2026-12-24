@@ -8,6 +8,22 @@ Chess in a candlelit officers' mess: a polished brass battery against a blued st
 
 The regiment, its badge and its pieces are invented for this game. It has no link to any real regiment or to the Ministry of Defence.
 
+## Controls
+
+Click or tap a piece, then the square you want. Dragging works too. If a move isn't allowed, the game tells you why.
+
+| Key | What it does |
+|---|---|
+| Arrows, then `Enter` or `Space` | Move around the board, pick up and put down |
+| `R` | Rule book |
+| `P` | Pause |
+| `H` | Hint from the coach, when you play the battery |
+| `U` | Undo (online, it asks your friend first) |
+| `F` | Flip the board |
+| `V` | Switch between 3D and 2D |
+| `M` | Sound on or off |
+| `Esc` | Put a piece down, or open the menu |
+
 ## Play the battery
 
 Press **Play the battery** and pick one of six opponents. They get harder down the list, and each has a character: Rider Finch attacks and worries later, Padre Marlow gives you nothing for free.
