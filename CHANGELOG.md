@@ -1,5 +1,15 @@
 # Changes
 
+## 0.3.0 (24 December 2026)
+
+Play the computer, and learn from it.
+
+- Six opponents, from Recruit Wick, who leaves pieces lying about, to Colonel Ashdown, who thinks as hard as the game allows. Each has their own way of playing and talking
+- A coach at your shoulder: hints when you ask, and a warning before a blunder with the chance to take it back
+- Go over a finished match: how accurate you were, the moments that cost you, and what was better
+- Drills: checkmate in one, checkmate in two, and winning something
+- Our own chess engine. It runs in your browser, so playing the computer sends nothing anywhere
+
 ## 0.2.0 (23 December 2026)
 
 Play a friend online.

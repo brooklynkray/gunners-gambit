@@ -15,7 +15,7 @@ export class Flat {
     const go = new Map(m.legal.map((l) => [l.to, !!l.captured]));
     for (const [sq, d] of this.cells) {
       const p = match.chess.get(sq), key = p ? p.color + p.type : ''; if (d.dataset.p !== key) { d.dataset.p = key; d.querySelector('img')?.remove(); if (p) { const i = new Image(); i.src = this.art[p.color][p.type]; i.className = p.color === 'w' ? 'brass' : 'steel'; i.alt = ''; d.append(i); } } else { const i = d.querySelector('img'); if (i) { i.style.transform = ''; i.style.zIndex = ''; } }
-      const dark = (sq.charCodeAt(0) + Number(sq[1])) % 2 === 0; d.className = `q${dark ? ' d' : ''}${m.last && (m.last.from === sq || m.last.to === sq) ? ' last' : ''}${m.selected === sq ? ' sel' : ''}${m.check === sq ? ' chk' : ''}${go.has(sq) ? (go.get(sq) ? ' hit' : ' go') : ''}${m.cursor === sq ? ' cur' : ''}`;
+      const dark = (sq.charCodeAt(0) + Number(sq[1])) % 2 === 0; d.className = `q${dark ? ' d' : ''}${m.last && (m.last.from === sq || m.last.to === sq) ? ' last' : ''}${m.selected === sq ? ' sel' : ''}${m.check === sq ? ' chk' : ''}${go.has(sq) ? (go.get(sq) ? ' hit' : ' go') : ''}${m.cursor === sq ? ' cur' : ''}${m.hint?.includes(sq) ? ' hint' : ''}`;
     }
   }
   pick(x: number, y: number): Square | null { return ((document.elementsFromPoint(x, y).find((e) => (e as HTMLElement).dataset?.sq) as HTMLElement | undefined)?.dataset.sq as Square) ?? null; }

@@ -18,10 +18,16 @@ export class Match {
   /** Clock readings before each move, so taking a move back gives the time back too. */
   private readings: Record<Color, number>[] = [];
 
+  /** Where it started, when that is not the usual place. */
+  from: string | undefined;
+
   constructor(readonly time: TimeControl | null = null, public names: Record<Color, string> = { w: 'Brass', b: 'Steel' }) {
     const ms = (time?.minutes ?? 0) * 60_000;
     this.clock = { w: ms, b: ms };
   }
+
+  /** A match that begins from some other position: a drill. */
+  static at(fen: string, names?: Record<Color, string>): Match { const m = new Match(null, names); m.chess.load(fen); m.from = fen; m.result = m.judge(); return m; }
 
   get turn(): Color { return this.chess.turn(); }
   get moves(): Move[] { return this.chess.history({ verbose: true }); }

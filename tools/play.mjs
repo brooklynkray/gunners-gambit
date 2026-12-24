@@ -18,7 +18,7 @@ const settle = (p) => p.waitForFunction(() => Math.abs(gg.stage.view.a - gg.stag
 
 const tests = {
   async mouse() {
-    const { b, p, errs } = await open(); await p.fill('[data-n=w]', 'Brooklyn'); await p.click('[data-t="1"]'); await p.click('[data-go]'); await settle(p); console.log('  e2 foot, head pick:', await p.evaluate(() => [gg.table.pick(...gg.project('e2')), gg.table.pick(...gg.project('e2', 0.78))]));
+    const { b, p, errs } = await open(); await p.click('[data-go]'); await p.fill('[data-n=w]', 'Brooklyn'); await p.click('[data-t="1"]'); await p.click('.card [data-y]'); await settle(p); console.log('  e2 foot, head pick:', await p.evaluate(() => [gg.table.pick(...gg.project('e2')), gg.table.pick(...gg.project('e2', 0.78))]));
     await click(p, 'e2', 'e4'); ok('click move', (await fen(p)).includes('4P3')); await p.waitForTimeout(600); await settle(p); ok('table turns to the other player', await p.evaluate(() => Math.abs(Math.cos(gg.stage.view.a) + 1) < 0.01));
     await drag(p, 'd7', 'd5'); ok('drag move from the far side', (await fen(p)).includes('3p4')); await p.waitForTimeout(500); await settle(p); const f = await fen(p); await drag(p, 'e4', 'e6'); ok('illegal drag refused', (await fen(p)) === f);
     await click(p, 'e4', 'd5'); await p.waitForTimeout(1300); ok('capture shown on the plate', await p.locator('.took img').count() === 1); ok('clock runs', await p.evaluate(() => gg.match.clock.b < 180000));
@@ -34,11 +34,11 @@ const tests = {
     await load(p, '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', { minutes: 0.02, increment: 0 }); for (const [x, y] of [['a1', 'a2'], ['e8', 'e7']]) { await click(p, x, y); await p.waitForTimeout(500); } await p.waitForSelector('.card h2', { timeout: 6000 }); ok('flag falls', await p.evaluate(() => gg.match.result?.reason) !== undefined, await p.textContent('.card p')); ok('no errors', !errs.length, errs[0]); await b.close();
   },
   async keys() {
-    const { b, p, errs } = await open({}, '?q=low'); await p.click('[data-go]'); await p.waitForTimeout(300); await p.evaluate(() => document.activeElement.blur()); const k = async (...a) => { for (const x of a) { await p.keyboard.press(x); await p.waitForTimeout(50); } };
+    const { b, p, errs } = await open({}, '?q=low'); await p.click('[data-go]'); await p.click('.card [data-y]'); await p.waitForTimeout(300); await p.evaluate(() => document.activeElement.blur()); const k = async (...a) => { for (const x of a) { await p.keyboard.press(x); await p.waitForTimeout(50); } };
     await k('ArrowUp', 'Enter', 'ArrowUp', 'ArrowUp', 'Enter'); await idle(p); ok('move with arrows and Enter', (await fen(p)).includes('4P3')); await k('u'); ok('U takes it back', await p.evaluate(() => !gg.match.moves.length)); await k('Escape'); ok('Escape opens the menu', await p.locator('.card').count() === 1); await k('Escape'); ok('and closes it', await p.locator('.card').count() === 0); ok('no errors', !errs.length, errs[0]); await b.close();
   },
   async touch() {
-    const { b, p, errs } = await open({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await p.tap('[data-go]'); await p.waitForTimeout(1200); await settle(p);
+    const { b, p, errs } = await open({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await p.tap('[data-go]'); await p.tap('.card [data-y]'); await p.waitForTimeout(1200); await settle(p);
     await p.touchscreen.tap(...(await at(p, 'g1'))); await p.waitForTimeout(80); await p.touchscreen.tap(...(await at(p, 'f3'))); await idle(p); ok('tap move on a phone', (await fen(p)).includes('5N2')); ok('nothing spills sideways', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); ok('no errors', !errs.length, errs[0]); await b.close();
   },
 };

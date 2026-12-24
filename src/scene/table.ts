@@ -5,7 +5,7 @@ import type { PieceKit } from './pieces';
 import { squareAt, squareFrom, TABLE_Y, type Stage } from './stage';
 import type { Fx } from './fx';
 
-export interface Marks { selected: Square | null; legal: Move[]; last: Move | undefined; check: Square | null; cursor: Square | null; hover: Square | null }
+export interface Marks { selected: Square | null; legal: Move[]; last: Move | undefined; check: Square | null; cursor: Square | null; hover: Square | null; /** squares the coach is pointing at */ hint?: Square[] }
 export interface Cues { place(strength: number): void; capture(gun: boolean): void; lift(): void }
 interface Tween { t: number; dur: number; delay: number; step(k: number): void; done(): void }
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -28,7 +28,7 @@ export class Table {
     this.marks = {
       last: flat(new THREE.PlaneGeometry(0.985, 0.985), 0xf0b020, 0.42, 2, 0.003), selected: flat(new THREE.PlaneGeometry(0.985, 0.985), 0xffc21f, 0.72, 1, 0.004),
       check: flat(new THREE.PlaneGeometry(0.985, 0.985), 0xe01818, 0.6, 1, 0.004), edge: flat(new THREE.CircleGeometry(0.17, 36), 0x140a04, 0.75, 64, 0.0055), dot: flat(new THREE.CircleGeometry(0.13, 36), 0xffc23a, 1, 64, 0.006),
-      ring: flat(new THREE.RingGeometry(0.4, 0.47, 48), 0xff5a36, 0.9, 32, 0.006), cursor: flat(frame(), 0xfff1c4, 0.95, 1, 0.007), hover: flat(frame(), 0xfff1c4, 0.5, 1, 0.0065),
+      ring: flat(new THREE.RingGeometry(0.4, 0.47, 48), 0xff5a36, 0.9, 32, 0.006), cursor: flat(frame(), 0xfff1c4, 0.95, 1, 0.007), hover: flat(frame(), 0xfff1c4, 0.5, 1, 0.0065), hint: flat(new THREE.PlaneGeometry(0.985, 0.985), 0x0a62ff, 0.72, 2, 0.0045),
     };
   }
 
@@ -110,7 +110,7 @@ export class Table {
 
   mark(m: Marks): void {
     const set = (k: string, s: (Square | null | undefined)[]) => { const o = this.marks[k], list = s.filter(Boolean) as Square[]; list.forEach((q, i) => o.setMatrixAt(i, new THREE.Matrix4().setPosition(squareAt(q)))); o.count = list.length; o.instanceMatrix.needsUpdate = true; };
-    set('last', [m.last?.from, m.last?.to]); set('selected', [m.selected]); set('check', [m.check]); set('cursor', [m.cursor]); set('hover', [m.hover]);
+    set('last', [m.last?.from, m.last?.to]); set('selected', [m.selected]); set('check', [m.check]); set('cursor', [m.cursor]); set('hover', [m.hover]); set('hint', m.hint ?? []);
     set('edge', m.legal.filter((l) => !l.captured).map((l) => l.to)); set('dot', m.legal.filter((l) => !l.captured).map((l) => l.to)); set('ring', [...new Set(m.legal.filter((l) => l.captured).map((l) => l.to))]);
   }
   get moving(): boolean { return this.tweens.length > 0 || !!this.held; }
